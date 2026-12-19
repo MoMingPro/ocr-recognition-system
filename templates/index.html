@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>智能OCR识别系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .sidebar-transition { transition: all 0.2s ease; }
+        .upload-area { border: 2px dashed #cbd5e1; transition: background 0.2s; }
+        .upload-area:hover { background: #f8fafc; border-color: #3b82f6; }
+        .result-text { word-break: break-all; white-space: pre-wrap; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans antialiased">
+
+<div class="flex flex-col md:flex-row min-h-screen">
+    <!-- 侧边栏 -->
+    <aside class="w-full md:w-80 bg-white shadow-md md:shadow-lg border-r border-gray-200 p-6 md:p-8 space-y-8">
+        <div class="text-center md:text-left">
+            <h1 class="text-2xl font-bold text-indigo-700 flex items-center justify-center md:justify-start gap-2">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 1 3 3 3h10c2 0 3-1 3-3V7c0-2-1-3-3-3H7c-2 0-3 1-3 3z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h8M8 11h6M8 15h4"></path></svg>
+                OCR 识别系统
+            </h1>
+            <p class="text-gray-500 text-sm mt-1">上传图片 · 智能提取文字</p>
+        </div>
+
+        <div class="space-y-3">
+            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">识别模式</h2>
+            <div class="space-y-2">
+                <label class="flex items-center p-3 rounded-xl cursor-pointer sidebar-transition hover:bg-gray-100 border border-transparent hover:border-gray-200" onclick="setMode('common')">
+                    <input type="radio" name="mode" value="common" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500" checked>
+                    <span class="ml-3 text-gray-700 font-medium">📄 通用OCR</span>
+                    <span class="ml-auto text-xs text-gray-400">全部文字</span>
+                </label>
+                <label class="flex items-center p-3 rounded-xl cursor-pointer sidebar-transition hover:bg-gray-100 border border-transparent hover:border-gray-200" onclick="setMode('plate')">
+                    <input type="radio" name="mode" value="plate" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                    <span class="ml-3 text-gray-700 font-medium">🚗 车牌识别</span>
+                    <span class="ml-auto text-xs text-gray-400">专用检测</span>
+                </label>
+                <label class="flex items-center p-3 rounded-xl cursor-pointer sidebar-transition hover:bg-gray-100 border border-transparent hover:border-gray-200" onclick="setMode('business_license')">
+                    <input type="radio" name="mode" value="business_license" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                    <span class="ml-3 text-gray-700 font-medium">🏢 营业执照OCR</span>
+                    <span class="ml-auto text-xs text-gray-400">结构化抽取</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 批量识别入口 -->
+        <div class="pt-4 border-t border-gray-100">
+            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">批量处理</h2>
+            <button type="button" onclick="showBatchModal()" class="mt-2 w-full py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1">
+                📁 批量识别文件夹
+            </button>
+        </div>
+
+        <div class="pt-6 border-t border-gray-100 text-xs text-gray-400">
+            <p>支持格式：JPG、PNG、JPEG</p>
+            <p class="mt-1">① 选择模式 → ② 上传图片 → ③ 自动识别</p>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 p-6 md:p-8">
+        <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="p-6 md:p-8">
+                <h2 class="text-xl font-semibold text-gray-800 flex items-center gap-2">
+                    <svg class="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    图片识别
+                </h2>
+                <p class="text-gray-500 text-sm mt-1">选择图片，系统将自动根据所选模式进行识别。</p>
+
+                <form id="uploadForm" action="/recognize" method="post" enctype="multipart/form-data" class="mt-6 space-y-6">
+                    <input type="hidden" name="mode" id="modeInput" value="common">
+
+                    <div class="upload-area rounded-xl p-6 text-center cursor-pointer" id="uploadArea">
+                        <input type="file" name="image" id="imageInput" accept="image/jpeg,image/png,image/jpg" class="hidden">
+                        <div id="uploadPrompt">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            <p class="mt-2 text-sm text-gray-600">点击或拖拽图片至此</p>
+                            <p class="text-xs text-gray-400 mt-1">JPG, PNG (最大10MB)</p>
+                        </div>
+                        <div id="previewContainer" class="hidden mt-4">
+                            <img id="previewImage" class="max-h-64 mx-auto rounded-lg shadow-sm object-contain" alt="预览">
+                            <button type="button" id="clearImageBtn" class="mt-2 text-sm text-red-500 hover:text-red-700">重新选择</button>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center">
+                        <button type="submit" id="submitBtn" class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl shadow-sm transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            开始识别
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 识别结果展示区 -->
+        {% if result_image or texts or business_info or raw_texts %}
+        <div class="max-w-4xl mx-auto mt-8 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="p-6 md:p-8">
+                <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    识别结果
+                </h3>
+                <div class="mt-4 space-y-4">
+                    {% if result_image %}
+                    <div>
+                        <p class="text-sm font-medium text-gray-500 mb-2">标注图像</p>
+                        <img src="{{ result_image }}" class="rounded-lg border border-gray-200 max-w-full h-auto" alt="识别结果图">
+                    </div>
+                    {% endif %}
+
+                    <!-- 营业执照模式：前端智能排版（修正语法） -->
+                    {% if mode == 'business_license' and raw_texts %}
+                    <div class="bg-gray-50 rounded-lg p-4 border border-gray-100">
+                        <p class="text-sm font-medium text-gray-500 mb-2">🏢 营业执照信息</p>
+                        <div id="business-license-card" class="space-y-2 text-sm">
+                            <div class="text-gray-500">正在解析...</div>
+                        </div>
+                    </div>
+                    <script>
+                    (function() {
+                        // 确保 raw_texts 变量存在且是一个列表
+                        const rawTexts = {{ raw_texts | tojson }};
+                        if (!rawTexts || rawTexts.length === 0) {
+                            document.getElementById('business-license-card').innerHTML = '<div class="text-gray-500">未获取到识别文本</div>';
+                            return;
+                        }
+                        const texts = rawTexts.map(item => {
+                            const match = item.match(/^(.*?)\s*\([0-9.]+\)$/);
+                            return match ? match[1] : item;
+                        });
+                        let fullText = texts.join('');
+                        fullText = fullText.replace(/名\s*称/g, '名称');
+                        fullText = fullText.replace(/住\s*所/g, '住所');
+                        fullText = fullText.replace(/法\s*定\s*代\s*表\s*人/g, '法定代表人');
+                        fullText = fullText.replace(/统\s*一\s*社\s*会\s*信\s*用\s*代\s*码/g, '统一社会信用代码');
+                        fullText = fullText.replace(/注\s*册\s*资\s*本/g, '注册资本');
+                        fullText = fullText.replace(/成\s*立\s*日\s*期/g, '成立日期');
+                        fullText = fullText.replace(/经\s*营\s*范\s*围/g, '经营范围');
+
+                        function extract(pattern, text) {
+                            const regex = new RegExp(pattern);
+                            const match = regex.exec(text);
+                            return match ? match[1] : null;
+                        }
+
+                        const info = {};
+                        let credit = extract('统一社会信用代码([0-9A-Z]{18})', fullText);
+                        if (!credit) credit = extract('[0-9A-Z]{18}', fullText);
+                        if (credit) info.credit_code = credit;
+
+                        let company = extract('名称([^有限公司]+(?:有限公司|股份有限公司|有限责任公司))', fullText);
+                        if (!company) company = extract('([\u4e00-\u9fa5]+(?:有限公司|股份有限公司|有限责任公司))', fullText);
+                        if (company) info.company_name = company;
+
+                        const legal = extract('法定代表人([\u4e00-\u9fa5]{2,4})', fullText);
+                        if (legal) info.legal_person = legal;
+
+                        const capital = extract('注册资本[^万元]*([\u4e00-\u9fa5\d\.]+(?:万|万元))', fullText);
+                        if (capital) info.capital = capital;
+
+                        const date = extract('成立日期(\d{4}年\d{1,2}月\d{1,2}日)', fullText);
+                        if (date) info.establish_date = date;
+
+                        const scope = extract('经营范围([^。]+[。]?)', fullText);
+                        if (scope) info.business_scope = scope.slice(0, 120) + (scope.length > 120 ? '...' : '');
+
+                        const container = document.getElementById('business-license-card');
+                        if (Object.keys(info).length === 0) {
+                            container.innerHTML = '<div class="text-gray-500">未能自动提取字段，请查看下方原始文本</div>';
+                        } else {
+                            let html = '<div class="space-y-2">';
+                            if (info.company_name) html += `<div><span class="font-semibold w-28 inline-block">企业名称：</span>${escapeHtml(info.company_name)}</div>`;
+                            if (info.credit_code) html += `<div><span class="font-semibold w-28 inline-block">信用代码：</span>${escapeHtml(info.credit_code)}</div>`;
+                            if (info.legal_person) html += `<div><span class="font-semibold w-28 inline-block">法定代表人：</span>${escapeHtml(info.legal_person)}</div>`;
+                            if (info.capital) html += `<div><span class="font-semibold w-28 inline-block">注册资本：</span>${escapeHtml(info.capital)}</div>`;
+                            if (info.establish_date) html += `<div><span class="font-semibold w-28 inline-block">成立日期：</span>${escapeHtml(info.establish_date)}</div>`;
+                            if (info.business_scope) html += `<div><span class="font-semibold w-28 inline-block align-top">经营范围：</span>${escapeHtml(info.business_scope)}</div>`;
+                            html += '</div>';
+                            container.innerHTML = html;
+                        }
+
+                        function escapeHtml(str) {
+                            if (!str) return '';
+                            return str.replace(/[&<>]/g, function(m) {
+                                if (m === '&') return '&amp;';
+                                if (m === '<') return '&lt;';
+                                if (m === '>') return '&gt;';
+                                return m;
+                            });
+                        }
+                    })();
+                    </script>
+
+                    <details class="mt-3">
+                        <summary class="text-xs text-gray-400 cursor-pointer">查看原始识别文本</summary>
+                        <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 max-h-64 overflow-y-auto">
+                            {% for line in raw_texts %}
+                            <div class="border-b border-gray-200 py-0.5 flex justify-between">
+                                <span>{{ line.split(' (')[0] }}</span>
+                                <span class="text-gray-400">{{ line.split(' (')[1].rstrip(')') }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+
+                    <!-- 通用OCR / 车牌识别模式 -->
+                    {% if mode != 'business_license' and texts %}
+                    <div class="bg-gray-50 rounded-lg p-4 border border-gray-100">
+                        <p class="text-sm font-medium text-gray-500 mb-1">📌 识别文字</p>
+                        <div class="result-text text-gray-800 font-mono text-sm">
+                            {% if mode == 'plate' %}
+                                {% for plate in texts %}
+                                    <div class="py-1">🚗 {{ plate }}</div>
+                                {% endfor %}
+                            {% else %}
+                                {{ texts | join('、') }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </main>
+</div>
+
+<!-- 批量识别模态框（已添加 name 属性） -->
+<div id="batchModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md mx-4">
+        <h3 class="text-lg font-semibold mb-4">批量识别</h3>
+        <form id="batchForm" enctype="multipart/form-data">
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">识别模式</label>
+                <select name="mode" id="batchModeSelect" class="w-full border rounded-lg px-3 py-2">
+                    <option value="common">通用OCR</option>
+                    <option value="plate">车牌识别</option>
+                    <option value="business_license">营业执照OCR</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">导出格式</label>
+                <select name="export_type" id="batchExportType" class="w-full border rounded-lg px-3 py-2">
+                    <option value="txt" selected>TXT 文本文件</option>
+                    <option value="excel">Excel 文件 (.xlsx)</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">选择图片（可多选）</label>
+                <input type="file" name="images" id="batchImages" accept="image/*" multiple class="w-full border rounded-lg p-2">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeBatchModal()" class="px-4 py-2 bg-gray-200 rounded-lg">取消</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg">开始识别并下载</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // 单张模式切换
+    function setMode(modeVal) {
+        const radioCommon = document.querySelector('input[value="common"]');
+        const radioPlate = document.querySelector('input[value="plate"]');
+        const radioBiz = document.querySelector('input[value="business_license"]');
+        if (modeVal === 'common') {
+            radioCommon.checked = true;
+            radioPlate.checked = false;
+            radioBiz.checked = false;
+        } else if (modeVal === 'plate') {
+            radioPlate.checked = true;
+            radioCommon.checked = false;
+            radioBiz.checked = false;
+        } else {
+            radioBiz.checked = true;
+            radioCommon.checked = false;
+            radioPlate.checked = false;
+        }
+        document.getElementById('modeInput').value = modeVal;
+    }
+
+    const radios = document.querySelectorAll('input[name="mode"]');
+    radios.forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            document.getElementById('modeInput').value = e.target.value;
+        });
+    });
+
+    // 图片上传预览
+    const uploadArea = document.getElementById('uploadArea');
+    const imageInput = document.getElementById('imageInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewImage = document.getElementById('previewImage');
+    const uploadPrompt = document.getElementById('uploadPrompt');
+    const clearBtn = document.getElementById('clearImageBtn');
+
+    uploadArea.addEventListener('click', () => imageInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('border-indigo-400', 'bg-indigo-50');
+    });
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('border-indigo-400', 'bg-indigo-50');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('border-indigo-400', 'bg-indigo-50');
+        const files = e.dataTransfer.files;
+        if (files.length) {
+            imageInput.files = files;
+            handleFilePreview(files[0]);
+        }
+    });
+
+    imageInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleFilePreview(e.target.files[0]);
+        else resetPreview();
+    });
+
+    function handleFilePreview(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('请选择图片文件');
+            resetPreview();
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImage.src = e.target.result;
+            uploadPrompt.classList.add('hidden');
+            previewContainer.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function resetPreview() {
+        uploadPrompt.classList.remove('hidden');
+        previewContainer.classList.add('hidden');
+        previewImage.src = '';
+        imageInput.value = '';
+    }
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetPreview();
+        });
+    }
+
+    const form = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    form.addEventListener('submit', (e) => {
+        if (!imageInput.files || imageInput.files.length === 0) {
+            e.preventDefault();
+            alert('请先选择一张图片');
+            return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>识别中...`;
+    });
+
+    // 批量识别模态框控制
+    function showBatchModal() {
+        document.getElementById('batchModal').classList.remove('hidden');
+        document.getElementById('batchModal').classList.add('flex');
+    }
+    function closeBatchModal() {
+        document.getElementById('batchModal').classList.add('hidden');
+        document.getElementById('batchModal').classList.remove('flex');
+    }
+    document.getElementById('batchForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const exportType = document.getElementById('batchExportType').value;
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerText;
+        submitBtn.disabled = true;
+        submitBtn.innerText = '处理中...';
+        try {
+            const response = await fetch('/batch_recognize', {
+                method: 'POST',
+                body: formData
+            });
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ocr_results.${exportType === 'excel' ? 'xlsx' : 'txt'}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                closeBatchModal();
+                document.getElementById('batchImages').value = '';
+            } else {
+                const err = await response.text();
+                alert('批量识别失败: ' + err);
+            }
+        } catch (err) {
+            alert('请求失败: ' + err);
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerText = originalText;
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Local IDE and caches
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test files and runtime test data
+/测试文件/
+/项目经历.md
+/static/uploads/
+/static/results/
+/static/plate_yolo/
+
+# Logs and local configuration
+*.log
+.env

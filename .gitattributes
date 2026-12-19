@@ -1,0 +1,12 @@
+# Keep model weights and image assets untouched
+*.pt binary
+*.pdiparams binary
+*.pdmodel binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.bmp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.ttc binary
